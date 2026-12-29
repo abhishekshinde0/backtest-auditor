@@ -37,7 +37,7 @@ for (const [k, m] of Object.entries(D.markets)) $("market").append(h("option", {
 for (const [k, r] of Object.entries(D.rules)) $("rule").append(h("option", { value: k }, r.name));
 function show() { const m = $("market").value, r = $("rule").value; $("about").textContent = D.rules[r].about; renderAudit($("result"), D.results[m][r], `${D.rules[r].name} on ${D.markets[m].name}`); }
 $("market").onchange = $("rule").onchange = () => { $("say").replaceChildren(); show(); };
-freshness($("fresh"), D.built, D.data_to, "");
+freshness($("fresh"), D.built, D.data_to, "every weekday");
 const say = (text, bad) => $("say").replaceChildren(h("div", { class: "alert" + (bad ? " bad" : "") }, text));
 async function run() {
   if (!mine) return; $("result").style.opacity = .4;

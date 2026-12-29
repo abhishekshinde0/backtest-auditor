@@ -36,6 +36,13 @@ def test_every_rule_gives_a_result_the_page_can_read(rule):
     assert (got["opinion"] == "ADVERSE") >= (rule == "cheat")
 
 
+def test_intraday_files_are_refused():
+    p = prices()
+    p.index = pd.date_range("2024-01-01 09:15", periods=len(p), freq="15min")
+    with pytest.raises(ValueError, match="daily prices"):
+        from_upload(as_csv(p, "%Y-%m-%d %H:%M"), "trend", 10, 1)
+
+
 def test_uploaded_positions_never_pass_the_look_ahead_test():
     p = prices()
     peek = (p.shift(-1) > p).astype(float)

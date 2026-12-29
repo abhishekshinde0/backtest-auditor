@@ -122,6 +122,8 @@ def analyse(rule, prices: pd.DataFrame, cost_bps: float, declared: Declarations 
 
 def from_upload(text: str, rule: str, cost_bps: float, trials: int | None, days: int = DAYS) -> dict:
     prices, declared = read_csv(text), Declarations(trials=trials)
+    if prices.index.normalize().has_duplicates:
+        raise ValueError("This page works on daily prices. Your file has more than one row for the same day.")
     if rule == "positions":
         if "position" not in prices:
             raise ValueError("Your file has no `position` column. Add one, or choose a rule to test on your prices.")
