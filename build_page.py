@@ -21,16 +21,16 @@ START = "2007-01-01"
 # name, Yahoo symbol, cost per side in bps, trading days a year, is the universe free of survivorship bias?
 # An index carries its dropped companies while they were members. Gold and Bitcoin were picked knowing they lasted.
 MARKETS = {
-    "nifty": ("Nifty 50 index", "^NSEI", 10, 252, True),
-    "spy": ("S&P 500 (SPY fund)", "SPY", 3, 252, True),
-    "gold": ("Gold (GLD fund)", "GLD", 3, 252, None),
+    "nifty": ("Nifty 50", "^NSEI", 10, 252, True),
+    "spy": ("S&P 500 (SPY ETF)", "SPY", 3, 252, True),
+    "gold": ("Gold (GLD ETF)", "GLD", 3, 252, None),
     "btc": ("Bitcoin", "BTC-USD", 12, 365, None),
 }
 NAMES = {
-    "trend": ("200-day trend", "Hold while the price is above its 200-day average, otherwise stay in cash."),
-    "momentum": ("12-month momentum", "Hold while the past year's return, leaving out the latest month, is positive."),
-    "breakout": ("55-day breakout", "Buy a new 55-day high, sell a new 20-day low."),
-    "cheat": ("Planted flaw: knows tomorrow", "Buys today only if tomorrow will be up. It looks brilliant and is impossible. The audit should reject it."),
+    "trend": ("200-day moving average", "The strategy is long while the closing price is above its 200-day moving average and is otherwise in cash."),
+    "momentum": ("12-month momentum", "The strategy is long while the 12-month return, excluding the most recent month, is positive and is otherwise in cash."),
+    "breakout": ("55-day breakout", "The strategy buys at a new 55-day closing high and exits at a new 20-day closing low."),
+    "cheat": ("Look-ahead control case", "This control case deliberately uses the following day's price. It is included to demonstrate that the audit identifies look-ahead bias."),
 }
 
 
@@ -57,7 +57,7 @@ def main() -> None:
         print(name, p.index[-1].date(), {k: v["opinion"] for k, v in results[key].items()})
     flawed = [k for k, v in results.items() if v["cheat"]["opinion"] != "ADVERSE"]
     if flawed:
-        raise RuntimeError(f"the planted flaw was not caught on: {flawed}")
+        raise RuntimeError(f"the look-ahead control case was not identified on: {flawed}")
     package = HERE / "src" / "backtest_auditor"
     data = {
         "built": datetime.now(timezone.utc).isoformat(timespec="seconds"), "data_to": min(latest),

@@ -49,7 +49,7 @@ def _dates(raw: pd.Series) -> pd.DatetimeIndex:
     for d in found:
         if d.notna().all() and (d.is_monotonic_increasing or d.is_monotonic_decreasing):
             return pd.DatetimeIndex(d).tz_localize(None)
-    raise ValueError("The dates could not be read in order. Use dates like 2026-12-29, one row per day, oldest first.")
+    raise ValueError("The dates could not be read in chronological order. Use the format 2026-12-29 with one row per trading day.")
 
 
 def read_csv(text: str) -> pd.DataFrame:
@@ -62,7 +62,7 @@ def read_csv(text: str) -> pd.DataFrame:
 
     when, close = pick("date", "time", "datetime", "timestamp"), pick("adj_close", "close", "price", "close_price", "ltp")
     if when is None or close is None:
-        raise ValueError(f"Needs a `date` column and a `close` column. Found: {', '.join(raw.columns)}")
+        raise ValueError(f"The file must contain a date column and a close column. Columns found: {', '.join(raw.columns)}")
     raw = raw.dropna(subset=[when])
 
     def number(name):
@@ -72,10 +72,10 @@ def read_csv(text: str) -> pd.DataFrame:
     if "position" in raw:
         out["position"] = number("position")
         if out["position"].isna().any():
-            raise ValueError("The position column has blanks or text. Use numbers: 1 held, 0 out, -1 short.")
+            raise ValueError("The position column contains blank or non-numeric values. Use 1 for long, 0 for cash and -1 for short.")
     out = out[out["close"].notna()].sort_index()
     if out.index.has_duplicates:
-        raise ValueError("The same date appears twice.")
+        raise ValueError("The file contains duplicate dates.")
     return out
 
 
@@ -97,7 +97,7 @@ def analyse(rule, prices: pd.DataFrame, cost_bps: float, declared: Declarations 
     report = audit(rule, prices, cost_bps, declared, days)
     findings, opinion, basis = report.findings, report.opinion, report.basis
     if recorded:
-        findings = [Finding("Look-ahead", UNTESTED, "needs the rule itself; the file only has its positions"), *findings[1:]]
+        findings = [Finding("Look-ahead", UNTESTED, "Look-ahead cannot be assessed from recorded positions because the strategy rule is required."), *findings[1:]]
         opinion, basis = form_opinion(findings)
     positions = rule(prices.copy())
     books = {"strategy": backtest(prices, positions, cost_bps),
@@ -123,10 +123,10 @@ def analyse(rule, prices: pd.DataFrame, cost_bps: float, declared: Declarations 
 def from_upload(text: str, rule: str, cost_bps: float, trials: int | None, days: int = DAYS) -> dict:
     prices, declared = read_csv(text), Declarations(trials=trials)
     if prices.index.normalize().has_duplicates:
-        raise ValueError("This page works on daily prices. Your file has more than one row for the same day.")
+        raise ValueError("Only daily prices are supported. The file contains more than one row for the same day.")
     if rule == "positions":
         if "position" not in prices:
-            raise ValueError("Your file has no `position` column. Add one, or choose a rule to test on your prices.")
+            raise ValueError("The file does not contain a position column. Add the column, or select one of the available strategies.")
         held = prices.pop("position")
         return analyse(lambda p: held.reindex(p.index), prices, cost_bps, declared, days, recorded=True)
     return analyse(RULES[rule], prices[["close"]], cost_bps, declared, days)

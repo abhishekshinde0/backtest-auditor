@@ -55,8 +55,8 @@ def lookahead(strategy: Strategy, prices: pd.DataFrame, checks: int = 60) -> Fin
             changed.append(prices.index[i])
     if changed:
         return Finding("Look-ahead", FAIL,
-                       f"position changed on {len(changed)} of {len(points)} dates once later data was hidden")
-    return Finding("Look-ahead", PASS, f"position unchanged on all {len(points)} dates tested")
+                       f"The position changed on {len(changed)} of {len(points)} test dates when later data was withheld.")
+    return Finding("Look-ahead", PASS, f"The position was unchanged on all {len(points)} test dates when later data was withheld.")
 
 
 def bad_prints(close: pd.Series, limit: float = 0.30) -> pd.Series:
@@ -74,12 +74,12 @@ def price_data(close: pd.Series) -> Finding:
 
     errors = bad_prints(close)
     if len(errors):
-        return Finding("Price data", FAIL, f"{len(errors)} price(s) over 30% away from their neighbours: {dates(errors)}")
+        return Finding("Price data", FAIL, f"Prices deviating by more than 30% from adjacent observations: {len(errors)} ({dates(errors)}).")
     usual = close.pct_change().abs().median() * 1.4826  # a standard deviation that outliers cannot distort
     odd = bad_prints(close, max(0.10, 8 * usual))
     if len(odd):
-        return Finding("Price data", CONCERN, f"{len(odd)} sharp spike(s) to check against another source: {dates(odd)}")
-    return Finding("Price data", PASS, "no price spikes that reverse within days")
+        return Finding("Price data", CONCERN, f"Price spikes requiring verification against a second source: {len(odd)} ({dates(odd)}).")
+    return Finding("Price data", PASS, "No short-lived price spikes were identified.")
 
 
 def deflated_sharpe(returns: pd.Series, trials: int) -> float:
@@ -104,12 +104,12 @@ def audit(strategy: Strategy, prices: pd.DataFrame, cost_bps: float = 15.0,
     """`prices` needs a date or time index and a `close` column. `cost_bps` is per side, slippage
     included. Intraday bars are judged on their daily totals; see engine.py for the `last` column."""
     if "close" not in prices or not prices.index.is_monotonic_increasing or prices.index.has_duplicates:
-        raise ValueError("prices needs a `close` column and unique dates in ascending order")
+        raise ValueError("The price data must contain a close column and unique dates in ascending order.")
     if prices["close"].isna().any() or (prices["close"] <= 0).any():
-        raise ValueError("prices has missing or non-positive closes")
+        raise ValueError("The price data contains missing, zero or negative closing prices.")
     days = prices.index.normalize().nunique()
     if days < DAYS:
-        raise ValueError(f"need at least {DAYS} days of prices")
+        raise ValueError(f"At least {DAYS} trading days of prices are required.")
     declared = declared or Declarations()
     positions = strategy(prices.copy())
     book = backtest(prices, positions, cost_bps)
@@ -125,44 +125,44 @@ def audit(strategy: Strategy, prices: pd.DataFrame, cost_bps: float = 15.0,
     breakeven = gross.sum() / turnover * 10_000 if turnover else 0.0
     result = FAIL if net.sum() <= 0 else CONCERN if breakeven < 2 * cost_bps else PASS
     out.append(Finding("Trading costs", result,
-                       f"profit is gone at {max(breakeven, 0):.0f} bps a side; {cost_bps:.0f} assumed"))
+                       f"The break-even cost is {max(breakeven, 0):.0f} bps per side, compared with an assumed cost of {cost_bps:.0f} bps."))
 
     # Delay
     now, later = yearly(net), yearly(by_day(backtest(prices, positions, cost_bps, delay=1)["net"]))
     result = CONCERN if now > 0 and later < now / 2 else PASS
-    out.append(Finding("Delay", result, f"Sharpe {now:.2f} becomes {later:.2f} if traded one bar late"))
+    out.append(Finding("Delay", result, f"The Sharpe ratio changes from {now:.2f} to {later:.2f} when execution is delayed by one bar."))
 
-    # Luck
+    # Multiple testing
     if declared.trials is None:
-        out.append(Finding("Multiple testing", UNTESTED, "number of variants tried was not declared"))
+        out.append(Finding("Multiple testing", UNTESTED, "The number of variants tested was not declared."))
     else:
         p = deflated_sharpe(net, declared.trials)
         result = PASS if p >= 0.95 else CONCERN if p >= 0.80 else FAIL
         out.append(Finding("Multiple testing", result,
-                           f"{p:.0%} confidence the edge is not luck, after {declared.trials} variant(s)"))
+                           f"The deflated Sharpe ratio is {p:.0%}, based on {declared.trials} declared variant{'s' if declared.trials != 1 else ''}."))
 
     # Sample size: a trade is any day the position moves
     trades = int((book["turnover"] > 1e-9).sum())
     out.append(Finding("Sample size", PASS if trades >= 30 else CONCERN,
-                       f"{trades} position changes in {days / days_per_year:.1f} years"))
+                       f"The backtest contains {trades} position changes over {days / days_per_year:.1f} years."))
 
     # Concentration
     best = max(1, round(len(net) * 0.01))
     rest = net.sum() - net.nlargest(best).sum()
     out.append(Finding("Concentration", CONCERN if net.sum() > 0 and rest <= 0 else PASS,
-                       f"return is {net.sum():.0%} in all, {rest:.0%} without its best {best} days"))
+                       f"The total arithmetic return is {net.sum():.0%}, or {rest:.0%} excluding the best {best} days."))
 
     # Stability
     thirds = [yearly(net.iloc[ix]) for ix in np.array_split(np.arange(len(net)), 3)]
     out.append(Finding("Stability", PASS if min(thirds) > 0 else CONCERN,
-                       "Sharpe by third of the period: " + ", ".join(f"{s:.2f}" for s in thirds)))
+                       "The Sharpe ratios for consecutive thirds of the period are " + ", ".join(f"{s:.2f}" for s in thirds) + "."))
 
     # Survivorship cannot be seen in the prices of the survivors
     clean = declared.universe_free_of_survivorship_bias
     out.append(Finding("Survivorship", {True: PASS, False: FAIL, None: UNTESTED}[clean],
-                       {True: "author declares the universe includes dead and dropped names",
-                        False: "author declares the universe holds survivors only",
-                        None: "cannot be tested from prices; author has not declared it"}[clean]))
+                       {True: "The author declares that the universe includes delisted and removed constituents.",
+                        False: "The author declares that the universe contains surviving constituents only.",
+                        None: "Survivorship cannot be assessed from prices, and no declaration was provided."}[clean]))
     return Report(out, *form_opinion(out), net_sharpe=now)
 
 
@@ -171,10 +171,11 @@ def form_opinion(findings: list[Finding]) -> tuple[str, str]:
         return ", ".join(f.test.lower() for f in findings if f.result == result)
 
     if findings[0].result == FAIL:
-        return "ADVERSE", "the backtest uses information from the future, so no other result can be relied on"
+        return "ADVERSE", "The backtest uses information that was not available at the time of trading. The remaining results cannot be relied upon."
     if names(FAIL):
-        return "ADVERSE", f"failed on {names(FAIL)}"
-    reasons = [f"{label} {names(r)}" for label, r in (("concerns on", CONCERN), ("not tested:", UNTESTED)) if names(r)]
+        return "ADVERSE", f"The backtest failed the following tests: {names(FAIL)}."
+    reasons = [f"{label}: {names(r)}." for label, r in (("Concerns were identified in the following tests", CONCERN),
+                                                         ("The following areas were not tested", UNTESTED)) if names(r)]
     if reasons:
-        return "QUALIFIED", "; ".join(reasons)
-    return "CLEAN", "no exceptions noted in the tests performed; this is not a forecast of profit"
+        return "QUALIFIED", " ".join(reasons)
+    return "CLEAN", "No exceptions were noted in the tests performed. The opinion is not a forecast of future performance."

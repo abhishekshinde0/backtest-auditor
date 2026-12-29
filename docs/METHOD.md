@@ -1,17 +1,17 @@
-# Method
+# Methodology
 
-**Timing.** The position for a bar is decided on data up to its close, assumed traded at that close, and earns the return to the next close. The delay test trades one bar later and shows how much depends on that assumption. Returns are added up, not compounded, inside the tests. Intraday returns are totalled by day before Sharpe, luck, concentration and stability are measured. If the prices carry a `last` column, positions are closed at the end of each session.
+**Execution.** The position for each bar is determined using data available at its close, is assumed to be executed at that close, and earns the return to the next close. The delay test measures the sensitivity of results to this assumption. Returns are summed rather than compounded within the tests. Intraday returns are aggregated by day before the Sharpe ratio, multiple testing, concentration and stability are measured. If the price data contains a `last` column, positions are closed at the end of each session.
 
-**Look-ahead.** The strategy is run once on all prices. For 60 dates spread over the last three quarters of the history it is run again with every later price removed. The position on that date must be the same. This also catches scaling with whole-sample averages.
+**Look-ahead.** The strategy is calculated once on the full price history. It is then recalculated for 60 dates distributed over the final three quarters of the history, with all later prices removed. The position on each date must be unchanged. The test also identifies scaling based on full-sample statistics.
 
-**Price data.** Each close is compared with the median of the five bars around it. More than 30% away is a fail, as with a misplaced decimal. More than 10% away, or eight times the usual daily move if that is larger, is a concern to check against a second source. A first version failed anything over 10% and wrongly rejected the real rally of 13 October 2008. A lasting move shifts the median and is ignored.
+**Price data.** Each closing price is compared with the median of the five surrounding observations. A deviation above 30% results in a failure. A deviation above 10%, or above eight times the typical daily move if higher, is reported as a concern that requires verification against a second source. A sustained price move shifts the median and is not reported.
 
-**Trading costs.** Break-even is gross profit divided by total turnover. Fail if there is no net profit, concern if break-even is under twice the assumed cost.
+**Trading costs.** The break-even cost is gross profit divided by total turnover. The test fails if there is no net profit. A concern is reported if the break-even cost is below twice the assumed cost.
 
-**Multiple testing.** The deflated Sharpe ratio (Bailey and Lopez de Prado, 2014). The observed Sharpe is compared with the best expected from N strategies with no skill, allowing for skew and fat tails. Pass at 95%, concern from 80%. The paper uses the spread of Sharpe ratios across the trials. That is not known here, so the sampling error under zero skill is used, which treats trials as independent. Similar variants are then penalised somewhat too much. A test checks that the best of 50 worthless strategies clears the bar less than 10% of the time.
+**Multiple testing.** The test uses the deflated Sharpe ratio (Bailey and Lopez de Prado, 2014). The observed Sharpe ratio is compared with the highest ratio expected from N strategies without skill, adjusted for skewness and kurtosis. The test passes at 95% and reports a concern from 80%. The original method uses the dispersion of Sharpe ratios across trials. As this is not available, the sampling error under zero skill is used and trials are treated as independent. This is conservative for closely related variants. An automated test confirms that the best of 50 strategies without skill passes less than 10% of the time.
 
-**Concentration.** The best 1% of days are removed. This is a harsh test, as the worst days are left in. Most long-only strategies raise a concern here, so read it as a description, not a verdict.
+**Concentration.** The best 1% of days are removed while the worst days are retained. Most long-only strategies raise a concern under this test, which should be interpreted as a description of the return profile.
 
-**Stability.** Sharpe ratio in each third of the period. Concern if any is zero or below.
+**Stability.** The Sharpe ratio is calculated for each third of the period. A concern is reported if any ratio is zero or below.
 
-**Opinion.** Any fail is ADVERSE. Any concern or untested area is QUALIFIED. Otherwise CLEAN. The terms are borrowed from audit reports; this is not an audit under any auditing standard.
+**Opinion.** Any failure results in an ADVERSE opinion. Any concern or untested area results in a QUALIFIED opinion. All other results receive a CLEAN opinion. The terms are adopted from financial audit reports. The review is not an audit performed under any auditing standard.

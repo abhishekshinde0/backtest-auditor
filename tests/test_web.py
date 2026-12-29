@@ -50,7 +50,7 @@ def test_uploaded_positions_never_pass_the_look_ahead_test():
     assert got["findings"][0]["result"] == "NOT TESTED" and got["opinion"] != "CLEAN"
 
 
-@pytest.mark.parametrize("text,message", [("a,b\n1,2\n", "date"), ("date,close\nx,1\ny,2\n", "dates"), ("date,close\n2024-01-01,1\n2024-01-01,2\n", "twice")])
+@pytest.mark.parametrize("text,message", [("a,b\n1,2\n", "date"), ("date,close\nx,1\ny,2\n", "dates"), ("date,close\n2024-01-01,1\n2024-01-01,2\n", "duplicate")])
 def test_unusable_files_are_explained(text, message):
     with pytest.raises(ValueError, match=message):
         read_csv(text)

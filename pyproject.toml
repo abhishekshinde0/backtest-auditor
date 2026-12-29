@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "backtest-auditor"
 version = "0.1.0"
-description = "Audits a trading backtest the way an auditor tests a set of accounts"
+description = "Independent review of trading backtests using nine tests and an audit-style opinion"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["numpy>=1.26", "pandas>=2.2", "scipy>=1.11"]
