@@ -2,6 +2,8 @@
 
 A backtest is a set of accounts prepared by the person who wants the good result. This tool audits it: nine tests, evidence for each, and an opinion of CLEAN, QUALIFIED or ADVERSE.
 
+**[Open the live page](https://abhishekshinde0.github.io/backtest-auditor/)** to see it on the Nifty 50, S&P 500, gold and Bitcoin, or to audit your own CSV. Your file is processed inside your browser and is not sent anywhere.
+
 ## Does it catch anything?
 
 `python examples/planted_flaws.py` gives it strategies with known flaws, on simulated prices.

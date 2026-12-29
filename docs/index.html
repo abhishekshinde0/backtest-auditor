@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Backtest auditor</title>
+<meta name="description" content="Nine tests that check whether a trading backtest can be believed. Try it on your own file.">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<main>
+  <h1>Can you believe this backtest?</h1>
+  <p>A backtest is prepared by the person who wants the good result. This tool audits it with nine tests and gives an opinion: clean, qualified or adverse.</p>
+  <p class="note" id="fresh"></p>
+  <section class="card">
+    <div class="row"><label>Market <select id="market"></select></label><label>Trading rule <select id="rule"></select></label></div>
+    <p class="note" id="about" style="margin:10px 0 0"></p>
+  </section>
+  <section class="card">
+    <h2>Audit your own</h2>
+    <p class="note">The file needs a <b>date</b> and a <b>close</b> column, at least a year of days. Add a <b>position</b> column (1 held, 0 out) to audit your own strategy.</p>
+    <div class="row">
+      <label>Test <select id="u-rule"><option value="trend">200-day trend on my prices</option><option value="momentum">12-month momentum on my prices</option><option value="breakout">55-day breakout on my prices</option><option value="positions">My own positions</option></select></label>
+      <label>Cost per side, bps <input id="u-cost" type="number" min="0" max="500" step="1" value="10"></label>
+      <label>Versions you tried <input id="u-trials" type="number" min="1" max="100000" value="1"></label>
+      <button type="button" id="sample">Get a sample file</button>
+    </div>
+    <div id="drop"></div><div id="say" role="status"></div>
+  </section>
+  <div id="result"></div>
+  <footer>Built by <a href="https://github.com/abhishekshinde0">Abhishek Shinde</a> with AI coding assistance (Claude). <a href="https://github.com/abhishekshinde0/backtest-auditor">Code</a> and <a href="https://github.com/abhishekshinde0/backtest-auditor/blob/main/docs/METHOD.md">methods</a>. Prices: Yahoo Finance. The rules are textbook examples, not recommendations, and this is not investment advice.</footer>
+</main>
+<script src="page.js"></script><script src="data.js"></script>
+<script>
+"use strict";
+const D = window.DATA; let mine = null;
+for (const [k, m] of Object.entries(D.markets)) $("market").append(h("option", { value: k }, m.name));
+for (const [k, r] of Object.entries(D.rules)) $("rule").append(h("option", { value: k }, r.name));
+function show() { const m = $("market").value, r = $("rule").value; $("about").textContent = D.rules[r].about; renderAudit($("result"), D.results[m][r], `${D.rules[r].name} on ${D.markets[m].name}`); }
+$("market").onchange = $("rule").onchange = () => { $("say").replaceChildren(); show(); };
+freshness($("fresh"), D.built, D.data_to, "");
+const say = (text, bad) => $("say").replaceChildren(h("div", { class: "alert" + (bad ? " bad" : "") }, text));
+async function run() {
+  if (!mine) return; $("result").style.opacity = .4;
+  try {
+    const rule = $("u-rule").value, r = await callPython({ sources: D.sources, packages: ["pandas", "scipy"], say, module: "backtest_auditor.web", fn: "from_upload",
+      args: { text: mine.text, rule, cost_bps: Number($("u-cost").value) || 0, trials: Number($("u-trials").value) || null } });
+    renderAudit($("result"), r, `${$("u-rule").selectedOptions[0].textContent}, ${mine.name}`);
+    say("Below is your file. It stayed in this browser tab and disappears when you close it.");
+  } catch (e) { say(e.message, true); }
+  $("result").style.opacity = 1;
+}
+$("drop").append(filePicker((text, name) => { mine = { text, name }; run(); }, "Your file is not uploaded anywhere. The audit runs inside your browser."));
+$("u-rule").onchange = $("u-cost").onchange = $("u-trials").onchange = run;
+$("sample").onclick = () => { // invented prices with a simple rule's positions
+  let seed = 7, p = 100; const u = () => (seed = seed * 16807 % 2147483647) / 2147483647, rows = ["date,close,position"], past = [];
+  for (let d = new Date(Date.UTC(2021, 0, 4)); rows.length <= 1200; d.setUTCDate(d.getUTCDate() + 1)) { if (d.getUTCDay() % 6 === 0) continue;
+    p *= 1 + .0004 + .011 * Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u()); past.push(p); const avg = past.slice(-50).reduce((a, b) => a + b) / Math.min(50, past.length);
+    rows.push(`${d.toISOString().slice(0, 10)},${p.toFixed(2)},${past.length >= 50 && p > avg ? 1 : 0}`); }
+  saveText("sample_backtest.csv", rows.join("\n"));
+};
+show();
+</script>
+</body>
+</html>
